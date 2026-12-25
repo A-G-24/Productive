@@ -1,0 +1,16 @@
+# My private history, chats and settings never leave this computer
+*.sqlite3
+*.sqlite3-*
+*.db
+.env
+*.key
+
+__pycache__/
+*.pyc
+tmp/
+desktop.ini
+
+# Planning notes and early experiments
+*.xlsx
+images.jpeg
+test_cover_button.py
