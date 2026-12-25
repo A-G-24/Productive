@@ -7,7 +7,7 @@ Productive is a Windows desktop app with a companion Chrome extension. I tell it
 ## What it does
 
 - **Study sessions:** I name my task, pick what counts as on task, and can link the session to a goal.
-- **Check-ins:** when I switch to something new, Dream compares it with my task. If it clearly fits, nothing interrupts me. If not, I'm asked about it.
+- **Check-ins:** when I switch to something new, Dream compares it with my task. If it clearly fits, nothing interrupts me. If not, I'm asked how it helps. Tabs we agree on are remembered for that task; off-task tabs are asked about each time.
 - **Dream:** an AI coach I can talk to when I'm stuck or distracted.
 - **Breaks:** 30 focused minutes earn a break. Drifting for more than a minute loses it.
 - **Daily rhythm:** a morning plan with my three most important tasks, and a Night Review.

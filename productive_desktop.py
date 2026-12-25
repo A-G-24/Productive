@@ -43,6 +43,7 @@ class ProductiveDesktopApp:
         self.reflection_draft = {}
         self.page = None
         self._browser_current = None
+        self._agreed = {}  # {task: titles of tabs that fit it}, kept in memory only and never written to disk
         self._previous_browser_domain = ""
         self._last_app_key = None
         self._last_app_seen = None
@@ -2034,7 +2035,7 @@ class ProductiveDesktopApp:
         self.end_break()
         self._split_app_visit()
         self._session = {"started": time.monotonic(), "id": datetime.now().isoformat(), "off": 0.0, "charged": 0,
-                         "toward_break": 0.0, "drift": 0.0, "lost_break": False, "spares_used": 0, "clean": 0.0, "slip": 0.0, "clean_saved": 0, "ever_lost": False, "returning": None, "break": None, "grace_until": 0.0, "overdue": None, "approved": set()}
+                         "toward_break": 0.0, "drift": 0.0, "lost_break": False, "spares_used": 0, "clean": 0.0, "slip": 0.0, "clean_saved": 0, "ever_lost": False, "returning": None, "break": None, "grace_until": 0.0, "overdue": None}
         core.save_setting("workflow_goal_id", goal_id)
         if goal_id:
             core.award_xp("study_link", date.today().isoformat())
@@ -2042,7 +2043,6 @@ class ProductiveDesktopApp:
 
     def edit_study_session(self, task, goal_id):
         """Change the task and goal of the running session. Its time, breaks and XP carry on."""
-        if task != core.setting("workflow_task", ""): self._session["approved"].clear()  # those pages fitted the old task
         core.save_setting("workflow_task", task)
         self.root._accountability_task = task
         if goal_id and goal_id != core.setting("workflow_goal_id", ""): core.award_xp("study_link", date.today().isoformat())
@@ -2280,9 +2280,21 @@ class ProductiveDesktopApp:
         """Whether this matches a name I listed as a distraction myself. Dream never overrules that list."""
         return any(word.strip().lower() in text.lower() for word in core.setting("workflow_exclusions", "").split(",") if word.strip())
 
-    def approve_activity(self, title):
-        """Dream saw that this page or app belongs to my task, so it counts as on task until the session or task changes."""
-        if self._session and self._clean_title(title): self._session["approved"].add(self._clean_title(title))
+    def approve_activity(self, task, title):
+        """This tab or app fits my task, so it counts as on task and is not asked about again for that task."""
+        title = self._clean_title(title)
+        if title: self._agreed.setdefault(task.strip().casefold(), set()).add(title)
+
+    def is_approved(self, title):
+        return bool(self._session) and self._clean_title(title) in self._agreed.get(core.setting("workflow_task", "").strip().casefold(), ())
+
+    def remember_if_agreed(self, task, event, explanation):
+        """I said this tab helps. Remember it only if Dream finds my reason believable, so an off-task tab is asked about every time."""
+        title, domain = str(event.get("title", "")), core.domain_from_url(event.get("url", ""))
+        if self.is_excluded(f"{domain} {title}"): return
+        def judged(verdict):
+            if verdict[0]: self.approve_activity(task, title)
+        core.run_in_background(self.root, lambda: core.judge_tab(task, title, domain, explanation), judged)
 
     def _focus_status(self, info):
         """Return on, off or neutral for whatever is in front."""
@@ -2297,7 +2309,7 @@ class ProductiveDesktopApp:
         if category == "System/neutral": return "neutral"
         searchable = f"{domain} {info['app_name']} {info['title']}".lower()
         if self.is_excluded(searchable): return "off"
-        if self._session and category != "Gambling & adult" and self._clean_title(info["title"]) in self._session["approved"]: return "on"
+        if category != "Gambling & adult" and self.is_approved(info["title"]): return "on"
         if self._session and self._is_allowed_activity(category, domain, info["app_name"]): return "on"
         return {"on-task": "on", "off-task": "off"}.get(relevance, "neutral")
 
@@ -2454,7 +2466,8 @@ class ProductiveDesktopApp:
             return
         title = self._clean_title(info["title"])
         if title == came_from: return
-        if self._session and self._focus_status(info) == "on": return
+        if self._session and self._focus_status(info) == "on":
+            self._close_check_in(); return  # back on task, so a question about the last tab must not cover this one
         page = self._browser_current
         same_page = page and info["app_name"].lower() in self.BROWSERS and self._clean_title(page["title"]) == title
         domain = page["domain"] if same_page else ""
@@ -2467,12 +2480,14 @@ class ProductiveDesktopApp:
         def judged(verdict):
             if self._judging is not request or self._session is not session or self.on_break(): return
             if core.setting("workflow_task", "") != task: self._finish_check_in(came_from); return
-            if verdict[0]: self.approve_activity(event["title"])
+            if verdict[0]: self.approve_activity(task, event["title"])
             current = core.foreground_application()
             if not current or self._clean_title(current["title"]) != title:
                 self._finish_check_in(came_from); return  # I moved on meanwhile, so judge where I am now
             if verdict[0]: self._close_check_in(); return
             if self.root.tk.call("grab", "current"): return
+            # Without Dream there is no doubt to act on, so only places that are clearly off task are asked about.
+            if not verdict[1] and self._focus_status(current) != "off": return
             core.show_tab_accountability_prompt(self.root, {**event, "verdict": verdict})
         core.run_in_background(self.root, lambda: core.judge_tab(task, event["title"], domain), judged)
 
