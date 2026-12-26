@@ -9,8 +9,9 @@ def fill(core):
     today = date.today()
     def day(ago): return (today - timedelta(days=ago)).isoformat()
     def at(ago, clock): return f"{day(ago)}T{clock}:00"
+    # The introductory questionnaire opens first; in demo mode Continue works with nothing filled in.
     # The morning window opens because today has no plan yet, and the Night Review is open all day.
-    for name, value in {"onboarding_completed": "1", "night_review_time": "00:00", "wake_time": "00:00", "evening_reminder": "0",
+    for name, value in {"onboarding_completed": "0", "night_review_time": "00:00", "wake_time": "00:00", "evening_reminder": "0",
                         "workflow_categories": json.dumps(["Work & school platforms", "Learning & reference"])}.items():
         core.save_setting(name, value)
     with sqlite3.connect(core.DB_PATH) as db:

@@ -160,6 +160,9 @@ class ProductiveDesktopApp:
         core.add_dream_logo(top, self.palette).pack(side="left", padx=(0, 9))
         tk.Label(top, text="A little about me", bg=self.palette["panel"], fg=self.palette["accent"],
                  font=("Segoe UI", 18, "bold")).pack(side="left", anchor="center")
+        if core.DEMO:
+            tk.Label(panel, text="As a first time user of Productive, you will take a short questionnaire so Dream, the AI that powers the app, can better understand your needs.",
+                     bg=self.palette["panel"], fg=self.palette["ink"], font=("Segoe UI", 10, "bold"), wraplength=650, justify="left").pack(anchor="w", pady=(8, 0))
         tk.Label(panel,
                  text="1–2 sentences are enough, but you can write as much as you want. Remember, this is just for Dream to understand you better and in case you want to reference it in the future.",
                  bg=self.palette["panel"], fg=self.palette["muted"], wraplength=650,
@@ -228,6 +231,10 @@ class ProductiveDesktopApp:
         result = {"completed": False}
         def complete():
             answers = {key: widget.get("1.0", "end").strip() for key, widget in answer_widgets.items()}
+            if core.DEMO and not any(answers.values()):  # demo mode only: show the questionnaire, then move on without filling it in
+                core.save_setting("onboarding_completed", "1")
+                result["completed"], self.first_run = True, False
+                window.destroy(); return
             missing = [question for key, question in questions if not answers[key]]
             if missing:
                 status.configure(text="Please answer all six questions before continuing.")

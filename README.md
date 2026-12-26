@@ -45,7 +45,7 @@ You need Windows, Python 3 with Tkinter (included in the python.org installer), 
 python reflection_app.py --demo
 ```
 
-Demo mode opens with two weeks of made-up history, the morning plan, an open Night Review, and a break ready in every session. It uses its own file, `demo.sqlite3`, which is rebuilt at every start, so real history is never touched. Close Productive first if it's already running.
+Demo mode starts with the introductory questionnaire (choose **Continue** to skip it), then opens with two weeks of made-up history, the morning plan, an open Night Review, and a break ready in every session. It uses its own file, `demo.sqlite3`, which is rebuilt at every start, so real history is never touched. Close Productive first if it's already running.
 
 Optional environment variables:
 
