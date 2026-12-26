@@ -2452,6 +2452,11 @@ class ProductiveDesktopApp:
         if came_from == self._clean_title(title): came_from = None
         self._pending_check = self.root.after(int(core.pref("checkin_wait")) * 1000, lambda: self._finish_check_in(came_from))
 
+    def check_quietly(self):
+        """Have Dream look at whatever is in front now. Nothing appears unless it is off task."""
+        if self._pending_check: self.root.after_cancel(self._pending_check)
+        self._pending_check = self.root.after(1000, lambda: self._finish_check_in(None))
+
     def _finish_check_in(self, came_from, waited=0):
         self._pending_check = self._judging = None
         if self.on_break(): return

@@ -39,6 +39,14 @@ You need Windows, Python 3 with Tkinter (included in the python.org installer), 
 
 4. In Chrome, open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and select the `productive_chrome_extension` folder.
 
+### Try it with sample data
+
+```powershell
+python reflection_app.py --demo
+```
+
+Demo mode opens with two weeks of made-up history, the morning plan, an open Night Review, and a break ready in every session. It uses its own file, `demo.sqlite3`, which is rebuilt at every start, so real history is never touched. Close Productive first if it's already running.
+
 Optional environment variables:
 
 | Name | Purpose |
@@ -57,6 +65,7 @@ My history, goals, reflections and chats are stored in a SQLite file on my own c
 |---|---|
 | `reflection_app.py` | Startup, database, AI calls, XP rules, pop-ups, and the local server the extension talks to |
 | `productive_desktop.py` | The main window, its pages, study sessions and activity tracking |
+| `demo_data.py` | Sample data for demo mode |
 | `productive_chrome_extension/` | Tab tracking and the block page |
 
 ## Built with
