@@ -233,6 +233,21 @@ class ProductiveDesktopApp:
                 status.configure(text="Please answer all six questions before continuing.")
                 answer_widgets[next(key for key, _ in questions if not answers[key])].focus_set()
                 return
+            if str(continue_button.cget("state")) == "disabled": return
+            named = {question.split(". ", 1)[1]: answers[key] for key, question in questions}
+            problem = core.opening_problem(named, fewest_words=3)
+            if problem:
+                status.configure(text=problem[1])
+                widget = answer_widgets[questions[list(named).index(problem[0])][0]]
+                widget.focus_set(); canvas.yview_moveto(max(0, widget.winfo_y() - 40) / max(1, form.winfo_height()))
+                return
+            continue_button.configure(state="disabled"); status.configure(text="Dream is reading my answers…")
+            def checked(verdict):
+                continue_button.configure(state="normal")
+                if verdict[0]: store(answers)
+                else: status.configure(text=verdict[1])
+            core.run_in_background(window, lambda: core.review_effort("the introductory questions of a focus app", named, strict=True), checked)
+        def store(answers):
             style = {key: variable.get() for key, variable in style_vars.items()}
             try:
                 core.save_onboarding_profile(answers, style)
@@ -246,7 +261,7 @@ class ProductiveDesktopApp:
             result["completed"] = False
             window.destroy()
         footer = tk.Frame(panel, bg=self.palette["panel"]); footer.pack(fill="x", pady=(8, 0))
-        self._button(footer, "Continue", complete).pack(side="right")
+        continue_button = self._button(footer, "Continue", complete); continue_button.pack(side="right")
         self._small_button(footer, "Set up later", abandon).pack(side="left")
         core.block_close_button(window)
         core.center_window(window, 760, 790)
@@ -1176,7 +1191,7 @@ class ProductiveDesktopApp:
     def _show_xp_rules(self):
         panel = self._popup("How XP works")
         limits = {"ever": "once", "ever per goal": "once per goal", "day per goal": "once a day per goal", "goal": "once per goal", "session": "every time", "minute": "no limit", "award": "10 XP for tier I, 20 for II, 30 for III, 40 for IV, and 50 for V"}
-        notes = {"refocus": "A check-in is the pop-up asking whether a tab or app supports my task. This counts when I answer “No, help me refocus” and then stay on task for 1 minute. Up to 3 a day.",
+        notes = {"refocus": "A check-in is the pop-up that appears when Dream sees I am off task. This counts when I choose “Write a reflection” and then stay on task for 1 minute. Up to 3 a day.",
                  "goal_finished": "Up to 2 a week, once per goal, after a waiting time of at least 1 day.", "goal_deleted": "every time"}
         for heading, role, wanted in (("Ways to earn", "second", lambda points: points > 0), ("What costs XP", "error", lambda points: points < 0)):
             self._words(panel, heading, size=12, bold=True, pady=(12, 4))
@@ -1909,7 +1924,7 @@ class ProductiveDesktopApp:
         running_bar = tk.Frame(running, bg=self.palette["window"], padx=14, pady=10, highlightbackground=self.palette["border"], highlightthickness=1)
         self._small_button(running_bar, "Stop study session", self.stop_study_session, "error").pack(side="right", padx=(12, 0))
         running_task = self._words(running_bar, "", bold=True)
-        self._label(panel, "Choose the categories that are part of this study session. After 20 seconds in one place, switching to another tab, site, or app outside these categories triggers a check-in, unless Dream can see that it is part of my task. After 2 minutes off task, each further minute costs 1 XP. Ending a session within 5 minutes costs 15 XP. Every "
+        self._label(panel, "Choose the categories that are part of this study session. After 20 seconds in one place, switching to another tab, site, or app outside these categories makes Dream check it against my task. If it fits, nothing happens. If it is off task, I am asked to write a short reflection. After 2 minutes off task, each further minute costs 1 XP. Ending a session within 5 minutes costs 15 XP. Every "
                     f"{core.minutes_per_break(core.level_info()['level'])} minutes earns one break of up to {core.longest_break(core.level_info()['level'])} minutes, unless I drift for more than a minute.", pady=(0, 8))
         setup_area = tk.Frame(panel, bg=self.palette["panel"]); setup_area.pack(fill="x", pady=(0, 8))
         try: saved = json.loads(core.setting("workflow_categories", "[]"))
@@ -2288,13 +2303,20 @@ class ProductiveDesktopApp:
     def is_approved(self, title):
         return bool(self._session) and self._clean_title(title) in self._agreed.get(core.setting("workflow_task", "").strip().casefold(), ())
 
-    def remember_if_agreed(self, task, event, explanation):
-        """I said this tab helps. Remember it only if Dream finds my reason believable, so an off-task tab is asked about every time."""
-        title, domain = str(event.get("title", "")), core.domain_from_url(event.get("url", ""))
-        if self.is_excluded(f"{domain} {title}"): return
-        def judged(verdict):
-            if verdict[0]: self.approve_activity(task, title)
-        core.run_in_background(self.root, lambda: core.judge_tab(task, title, domain, explanation), judged)
+    def reflect_on_drift(self, task, topic, event):
+        """Open the reflection form with what is already known filled in. Returning to my task afterwards earns XP."""
+        self.begin_refocus()
+        draft = self.reflection_draft
+        if not draft or draft.get("from_check_in"):  # never replace a reflection I already started writing
+            category = core.classify_activity(core.domain_from_url(event.get("url", "")), str(event.get("title", "")), "chrome")[0]
+            form = {"Social media": "Social media", "News": "News or browsing", "Communication": "Messages"}.get(category, "Other")
+            detail = "" if form != "Other" or not topic else {"Unknown": "Browsing"}.get(category, category)
+            self.reflection_draft = {"category": form, "category_detail": detail, "trigger": task, "feeling": topic, "from_check_in": True}
+        self.show_page("Reflect on moment")
+
+    def _check_in_open(self):
+        """Whether an off-task window is waiting. It should follow me, and close once I am back on task."""
+        return bool(self._session and getattr(self.root, "_accountability_popup", None))
 
     def _focus_status(self, info):
         """Return on, off or neutral for whatever is in front."""
@@ -2326,6 +2348,7 @@ class ProductiveDesktopApp:
         if core.idle_seconds() < 900:
             self._screen["session" if self._session else "other"] += elapsed
         status = self._session_status(info) if self._session else self._focus_status(info) if self._refocus else "neutral"
+        if status == "on" and self._check_in_open(): self._close_check_in()
         if self._session:
             if status != "neutral": self._screen[status] += elapsed
             self._track_session(status, elapsed)
@@ -2440,7 +2463,8 @@ class ProductiveDesktopApp:
                     and self._clean_title(self._stint["info"]["title"]) == self._clean_title(title)):
                 self._begin_stint(self._stint["info"])
         new_site = event.get("kind") == "page_navigation" and domain != old_domain
-        if (event.get("kind") in ("tab_switch", "window_switch") or new_site) and min(active_seconds, self._used_within("browser", dwell)) >= int(core.pref("checkin_after")):
+        if (event.get("kind") in ("tab_switch", "window_switch") or new_site) and (
+                self._check_in_open() or min(active_seconds, self._used_within("browser", dwell)) >= int(core.pref("checkin_after"))):
             self._check_in(title, old_title)
 
     def _check_in(self, title, came_from):
@@ -2485,15 +2509,15 @@ class ProductiveDesktopApp:
         def judged(verdict):
             if self._judging is not request or self._session is not session or self.on_break(): return
             if core.setting("workflow_task", "") != task: self._finish_check_in(came_from); return
-            if verdict[0]: self.approve_activity(task, event["title"])
+            if verdict: self.approve_activity(task, event["title"])
             current = core.foreground_application()
             if not current or self._clean_title(current["title"]) != title:
                 self._finish_check_in(came_from); return  # I moved on meanwhile, so judge where I am now
-            if verdict[0]: self._close_check_in(); return
+            if verdict: self._close_check_in(); return
             if self.root.tk.call("grab", "current"): return
             # Without Dream there is no doubt to act on, so only places that are clearly off task are asked about.
-            if not verdict[1] and self._focus_status(current) != "off": return
-            core.show_tab_accountability_prompt(self.root, {**event, "verdict": verdict})
+            if verdict is None and self._focus_status(current) != "off": return
+            core.show_tab_accountability_prompt(self.root, event)
         core.run_in_background(self.root, lambda: core.judge_tab(task, event["title"], domain), judged)
 
     @staticmethod
@@ -2627,6 +2651,7 @@ class ProductiveDesktopApp:
             previous["last_seen"] = now
             return
         self._focus = {"key": key, "info": info, "started": now, "last_seen": now}
+        if self._check_in_open(): self._check_in(info["title"], ""); return
         if not previous or previous["last_seen"] - previous["started"] < int(core.pref("checkin_after")): return
         old_browser = previous["info"]["app_name"].lower() in self.BROWSERS
         if info["app_name"].lower() in self.BROWSERS:

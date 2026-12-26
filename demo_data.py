@@ -51,7 +51,7 @@ def fill(core):
             add("goals", title=title, timeframe=timeframe, target_date=day(-days_left), commitment=commitment, progress=progress, completed_at=completed, created_at=at(12, "09:00"), updated_at=at(1, "19:00"))
         xp(12, "goal_saved", "goals", 30); xp(2, "goal_finished", "novels", 50)
         for number, (title, ago, message) in enumerate((("Goal · Get an A on my history essay", 5, "You said mornings feel easier. Which section could you start tomorrow?"),
-                                                       ("Tab check-in · Instagram", 2, "It sounds like the graph felt confusing. What is the smallest part you could try first?")), 2):
+                                                       ("Distraction reflection · Instagram", 2, "It sounds like the graph felt confusing. What is the smallest part you could try first?")), 2):
             add("conversations", id=number, title=title, mode="coach", created_at=at(ago, "17:00"))
             add("chat_messages", created_at=at(ago, "17:00"), role="user", message="I keep putting this off.", conversation_id=number)
             add("chat_messages", created_at=at(ago, "17:01"), role="assistant", message=message, conversation_id=number)

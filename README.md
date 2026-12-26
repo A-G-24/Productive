@@ -2,12 +2,12 @@
 
 **A focus coach that asks why I drifted, then helps me get back.**
 
-Productive is a Windows desktop app with a companion Chrome extension. I tell it what I'm working on, and it notices when I drift. Instead of only blocking me, it checks in, and Dream, its AI coach, helps me find my next step.
+Productive is a Windows desktop app with a companion Chrome extension. I tell it what I'm working on, and it notices when I drift. Instead of only blocking me, Dream, its AI coach, notices and helps me reflect on why.
 
 ## What it does
 
 - **Study sessions:** I name my task, pick what counts as on task, and can link the session to a goal.
-- **Check-ins:** when I switch to something new, Dream compares it with my task. If it clearly fits, nothing interrupts me. If not, I'm asked how it helps. Tabs we agree on are remembered for that task; off-task tabs are asked about each time.
+- **Check-ins:** when I switch to something new, Dream decides whether it fits my task. If it does, nothing interrupts me. If it's off task, I'm sent to a short reflection about what pulled me away. The decision isn't left to me.
 - **Dream:** an AI coach I can talk to when I'm stuck or distracted.
 - **Breaks:** 30 focused minutes earn a break. Drifting for more than a minute loses it.
 - **Daily rhythm:** a morning plan with my three most important tasks, and a Night Review.
@@ -20,10 +20,10 @@ Productive is a Windows desktop app with a companion Chrome extension. I tell it
 Productive calls the **Google Gemini API** (default model `gemini-3.1-flash-lite`). OpenAI's API can be used instead. The AI:
 
 - decides whether a tab or app fits my current task, and sorts unfamiliar ones into categories
-- checks whether tasks, goals, reflections and check-in answers are real answers
+- checks whether my introductory answers, plans, tasks, goals and reflections are real answers
 - coaches me in conversation, and gives feedback on my Night Review
 
-If the AI can't be reached, the app keeps working and I decide for myself.
+If the AI can't be reached, the app keeps working. Only clear distractions, such as YouTube, then bring up a check-in, and basic checks still refuse answers like "d".
 
 ## Set it up
 
